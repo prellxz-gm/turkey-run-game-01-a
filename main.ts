@@ -5,7 +5,7 @@
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 // The grader runs it twice into /output and expects identical bytes.
 
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
@@ -17,11 +17,6 @@ const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const DOSSIER_TEXT_BYTES = 163840;
 const SHOT_LIMIT = { max: 4, max_bytes: 262144 };
 const GAME_LIMITS = { game_max_files: 993, game_max_bytes: 50331648, game_path_max_bytes: 1000 };
-
-function freshDir(path) {
-  rmSync(path, { recursive: true, force: true });
-  mkdirSync(path, { recursive: true });
-}
 
 function copyTree(source, target) {
   cpSync(source, target, { recursive: true });
@@ -36,9 +31,14 @@ if (!existsSync(join(repoRoot, 'game', 'index.html'))) {
   throw new Error('game/index.html missing from repository');
 }
 
-freshDir(outputDir);
+// NOTE: never delete the output directory itself — in the grader it is a
+// mounted volume and removing it throws EBUSY (Device or resource busy),
+// which killed the first submit (exit 1 in 352 ms). mkdir only, like the
+// kit starter: the grader starts from an empty /output and runs the
+// program twice over the same files, so overwriting is enough.
+mkdirSync(outputDir, { recursive: true });
 copyTree(join(repoRoot, 'game'), join(outputDir, 'game'));
-freshDir(join(outputDir, 'screenshots'));
+mkdirSync(join(outputDir, 'screenshots'), { recursive: true });
 if (existsSync(join(repoRoot, 'screenshots'))) {
   copyTree(join(repoRoot, 'screenshots'), join(outputDir, 'screenshots'));
 }
